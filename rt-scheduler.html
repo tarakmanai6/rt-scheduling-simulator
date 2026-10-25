@@ -1,0 +1,906 @@
+<title>Real-Time Scheduling Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: two-pane workbench. Workload editor and schedulability on the left, timing diagram and results on the right; stacks to one column below 1080px. */
+:root{
+  --bg:#edf1f2; --surface:#ffffff; --surface-2:#f5f7f8; --ink:#14222b; --muted:#566771; --line:#d3dbdf; --line-soft:#e5eaec;
+  --accent:#0c7a70; --accent-soft:#dcefec; --on-accent:#ffffff;
+  --miss:#bf3328; --miss-soft:#fbe4e1; --ok:#277a41; --ok-soft:#e0f1e5; --warn:#9a5f0c; --warn-soft:#faefd8;
+  --on-task:#ffffff; --idle:#e1e7ea; --idle-ink:#677780;
+  --c1:#11897a; --c2:#4a7fae; --c3:#b47528; --c4:#85559f; --c5:#628228; --c6:#b5533a; --c7:#56638c; --c8:#ad4f78;
+  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0d1317; --surface:#141d23; --surface-2:#1a242b; --ink:#e1e9ed; --muted:#91a2ac; --line:#29363e; --line-soft:#1f2a31;
+  --accent:#3dbcab; --accent-soft:#143530; --on-accent:#05201b;
+  --miss:#ff6e60; --miss-soft:#3a1a17; --ok:#5bc97d; --ok-soft:#142f1e; --warn:#e4a64b; --warn-soft:#352711;
+  --on-task:#0a1317; --idle:#212d34; --idle-ink:#8496a0;
+  --c1:#3fbfab; --c2:#7cafdc; --c3:#e6ad63; --c4:#b78dd2; --c5:#a0c05c; --c6:#e9886d; --c7:#93a0d6; --c8:#e586b0;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0d1317; --surface:#141d23; --surface-2:#1a242b; --ink:#e1e9ed; --muted:#91a2ac; --line:#29363e; --line-soft:#1f2a31;
+  --accent:#3dbcab; --accent-soft:#143530; --on-accent:#05201b;
+  --miss:#ff6e60; --miss-soft:#3a1a17; --ok:#5bc97d; --ok-soft:#142f1e; --warn:#e4a64b; --warn-soft:#352711;
+  --on-task:#0a1317; --idle:#212d34; --idle-ink:#8496a0;
+  --c1:#3fbfab; --c2:#7cafdc; --c3:#e6ad63; --c4:#b78dd2; --c5:#a0c05c; --c6:#e9886d; --c7:#93a0d6; --c8:#e586b0;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5}
+.wrap{max-width:1500px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:22px 40px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+h1{font-stretch:72%;font-weight:800;font-size:clamp(30px,4.4vw,46px);line-height:1;letter-spacing:-.005em}
+h2{font-stretch:85%;font-weight:700;font-size:17px;letter-spacing:.005em}
+h3{font-stretch:85%;font-weight:700;font-size:15px}
+.eyebrow{font:600 11px/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+.lede{color:var(--muted);max-width:64ch;margin:10px 0 0;font-size:15px}
+header.top{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:flex-end;justify-content:space-between;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.scenario{display:flex;flex-direction:column;gap:6px;min-width:0}
+label,.k{font:600 11px/1.2 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+select,input,textarea,button{font:inherit;color:inherit}
+select,input[type=number],input[type=text],input:not([type]),textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+select{padding-right:28px;min-width:0;max-width:100%}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.layout{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1080px){.layout{grid-template-columns:minmax(380px,450px) minmax(0,1fr);align-items:start}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:500;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{color:var(--on-accent);filter:brightness(1.08)}
+.btn.small{padding:4px 10px;font-size:13px}
+.table-scroll{overflow-x:auto;min-width:0}
+table.tasks{width:100%;border-collapse:collapse;table-layout:fixed;min-width:340px}
+table.tasks th{font:600 11px var(--f-mono);color:var(--muted);text-align:left;padding:0 3px 6px;cursor:help}
+table.tasks th:first-child{width:30%}
+table.tasks th:last-child{width:30px;cursor:default}
+table.tasks td{padding:3px}
+table.tasks input{width:100%;font-family:var(--f-mono);font-size:13px;padding:5px 6px}
+table.tasks input.bad{border-color:var(--miss);background:var(--miss-soft)}
+.name-cell{display:flex;align-items:center;gap:6px}
+.swatch{flex:none;width:10px;height:10px;border-radius:2px}
+.icon-btn{width:26px;height:26px;border:none;background:none;border-radius:5px;color:var(--muted);cursor:pointer;font-size:17px;line-height:1}
+.icon-btn:hover{background:var(--miss-soft);color:var(--miss)}
+.hint{color:var(--muted);font-size:12.5px;margin:10px 0 0}
+.hint b{font-family:var(--f-mono);font-weight:600;color:var(--ink)}
+.err{color:var(--miss);font-size:13px;margin:8px 0 0}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin-top:12px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field input,.field select{width:100%;font-family:var(--f-mono)}
+.inline{display:flex;gap:6px}
+.inline input{flex:1;min-width:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* analysis */
+.u-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:6px}
+.u-big{font:800 34px/1 var(--f-display);font-stretch:72%;font-variant-numeric:tabular-nums}
+.u-sub{color:var(--muted);font-size:12.5px}
+.meter{position:relative;margin:30px 0 30px}
+.meter-track{position:relative;height:10px;border-radius:5px;background:var(--surface-2);border:1px solid var(--line)}
+.meter-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--accent)}
+.meter-fill.over{background:var(--miss)}
+.mark{position:absolute;top:-8px;bottom:-8px;width:0;border-left:1.5px dashed var(--ink)}
+.mark b{position:absolute;white-space:nowrap;font:500 11px var(--f-mono);color:var(--muted);transform:translateX(-50%)}
+.mark.up b{bottom:100%;margin-bottom:2px}
+.mark.down b{top:100%;margin-top:2px}
+.tests-list,.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.checks li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:start}
+.checks .t{font-weight:600}
+.checks .d{grid-column:2;color:var(--muted);font-size:12.5px}
+.pill{display:inline-block;font:600 10.5px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;border-radius:4px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.miss{background:var(--miss-soft);color:var(--miss)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.na{background:var(--surface-2);color:var(--muted)}
+table.data{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.data th{font:600 11px var(--f-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.data td{padding:7px 10px;border-bottom:1px solid var(--line-soft);text-align:right;font-family:var(--f-mono);font-size:13px;white-space:nowrap}
+table.data th:first-child,table.data td:first-child{text-align:left}
+table.data tr.total td{border-top:1px solid var(--line);font-weight:600}
+table.data td.bad{color:var(--miss);font-weight:600}
+table.data td.best{color:var(--ok);font-weight:600}
+.tname{display:inline-flex;align-items:center;gap:7px;font-family:var(--f-body);font-weight:600}
+.small-note{color:var(--muted);font-size:12.5px;margin:10px 0 0}
+/* tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:-1px;overflow-x:auto}
+.tab{background:none;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;padding:9px 16px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--surface);border-color:var(--line);color:var(--ink);position:relative;top:1px}
+.tab-panel{border-top-left-radius:0}
+.algo-bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px;background:var(--surface-2)}
+.seg button{border:none;background:none;border-radius:6px;padding:6px 12px;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.blurb{margin:0;color:var(--muted);font-size:13px;flex:1 1 260px;min-width:0}
+.verdict{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 14px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);font:500 12.5px var(--f-mono);font-variant-numeric:tabular-nums}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent;font-weight:600}
+.chip.miss{background:var(--miss-soft);color:var(--miss);border-color:transparent;font-weight:600}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.gantt-scroll{overflow-x:auto;border:1px solid var(--line-soft);border-radius:8px;background:var(--surface)}
+svg.gantt{display:block;cursor:crosshair}
+.g-row{fill:var(--surface-2)}
+.g-grid{stroke:var(--line);stroke-width:1}
+.g-label{font:600 11.5px var(--f-mono);fill:var(--muted)}
+.g-label.cpu{fill:var(--ink)}
+.g-tick{font:500 10.5px var(--f-mono);fill:var(--muted)}
+.g-idle{fill:var(--idle)}
+.g-idle-t{font:500 10px var(--f-mono);fill:var(--idle-ink)}
+.g-in{font:600 11px var(--f-mono);fill:var(--on-task);pointer-events:none}
+.g-rel{fill:var(--ink)}
+.g-dl{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:2 2}
+.g-dlh{fill:var(--muted)}
+.g-dl.miss{stroke:var(--miss);stroke-width:2;stroke-dasharray:none}
+.g-dlh.miss{fill:var(--miss)}
+.g-cursor{stroke:var(--accent);stroke-width:2}
+.g-cursor-t{font:600 10.5px var(--f-mono);fill:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;color:var(--muted);font-size:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.scrub{display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+.scrub input[type=range]{flex:1 1 200px;accent-color:var(--accent);min-width:0}
+.readout{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:12px 14px;background:var(--surface-2);display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;align-items:baseline}
+.readout .now{font:800 22px/1 var(--f-display);font-stretch:72%;font-variant-numeric:tabular-nums;grid-row:span 3}
+.readout .line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.jchip{display:inline-flex;align-items:center;gap:5px;font:600 12px var(--f-mono);padding:2px 8px;border-radius:4px;border:1px solid var(--line);background:var(--surface)}
+.jchip i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.muted{color:var(--muted)}
+.section-gap{margin-top:22px}
+details.log summary,details.share summary{cursor:pointer;font-weight:600}
+.log-scroll{max-height:340px;overflow:auto;margin-top:10px}
+table.data.ev td:last-child{text-align:left;font-family:var(--f-body);white-space:normal}
+table.data.ev th:last-child{text-align:left}
+.ev-miss td{color:var(--miss)}
+.cmp-actions button{font-size:12px}
+.test{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:start}
+.test .why{grid-column:2;color:var(--muted);font-size:12.5px}
+.test code{grid-column:2;font:12px var(--f-mono);color:var(--ink);overflow-wrap:anywhere}
+.test .act{grid-row:1;grid-column:3}
+.test.fail{border-color:var(--miss)}
+.tests-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+textarea{width:100%;min-height:160px;font:12px/1.45 var(--f-mono);margin-top:10px;resize:vertical}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+footer{margin-top:28px;color:var(--muted);font-size:12.5px;max-width:80ch}
+@media (max-width:560px){.test{grid-template-columns:auto minmax(0,1fr)}.test .act{grid-row:auto;grid-column:2}.readout{grid-template-columns:minmax(0,1fr)}.readout .now{grid-row:auto}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Real-time systems · CPU scheduling</p>
+      <h1>Real-Time Scheduling Simulator</h1>
+      <p class="lede">Enter tasks with execution times, priorities, periods and deadlines. The simulator shows which task holds the CPU at every instant and whether each deadline holds.</p>
+    </div>
+    <div class="scenario">
+      <label for="preset">Scenario</label>
+      <select id="preset"></select>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="col">
+      <section class="panel" aria-labelledby="h-work">
+        <div class="panel-head"><h2 id="h-work">Workload</h2><button id="add-task" class="btn small" type="button">Add task</button></div>
+        <div class="table-scroll">
+          <table class="tasks">
+            <thead><tr>
+              <th>Task</th>
+              <th title="Release time: when the first job arrives">r</th>
+              <th title="Execution time (worst case)">C</th>
+              <th title="Priority, 1 is highest">Pri</th>
+              <th title="Period. Leave blank for a one-shot job">T</th>
+              <th title="Relative deadline. Blank means equal to the period">D</th>
+              <th><span class="sr">Remove</span></th>
+            </tr></thead>
+            <tbody id="task-body"></tbody>
+          </table>
+        </div>
+        <p class="hint"><b>r</b> release · <b>C</b> execution time · <b>Pri</b> 1 is highest · <b>T</b> period, blank for a one-shot job · <b>D</b> relative deadline, blank uses the period.</p>
+        <p id="task-errors" class="err" hidden></p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-set">
+        <h2 id="h-set">Simulation settings</h2>
+        <div class="fields">
+          <div class="field">
+            <label for="horizon">Horizon</label>
+            <div class="inline"><input id="horizon" type="number" min="1" max="2000" step="any"><button id="use-hyper" class="btn small" type="button" title="Set the horizon to one hyperperiod (plus the largest offset)">Fit</button></div>
+          </div>
+          <div class="field">
+            <label for="quantum">RR quantum</label>
+            <input id="quantum" type="number" min="0.5" step="any">
+          </div>
+          <div class="field">
+            <label for="miss-policy">On a miss</label>
+            <select id="miss-policy">
+              <option value="continue">Keep running</option>
+              <option value="abort">Drop the job</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-an">
+        <h2 id="h-an">Schedulability analysis</h2>
+        <div id="analysis"></div>
+      </section>
+
+      <section class="panel">
+        <details class="share" id="share">
+          <summary>Save or load a scenario as JSON</summary>
+          <p class="small-note">Copy this JSON to reproduce a run later, or paste one and load it.</p>
+          <textarea id="json" spellcheck="false" aria-label="Scenario JSON"></textarea>
+          <div class="row-btns">
+            <button class="btn small" id="json-copy" type="button">Copy</button>
+            <button class="btn small primary" id="json-load" type="button">Load JSON</button>
+            <span id="json-msg" class="muted" role="status"></span>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <main class="col">
+      <div>
+        <div class="tabs" role="tablist" aria-label="Views">
+          <button class="tab" role="tab" id="tabbtn-timeline" data-tab="timeline" aria-controls="tab-timeline">Timeline</button>
+          <button class="tab" role="tab" id="tabbtn-compare" data-tab="compare" aria-controls="tab-compare">Compare algorithms</button>
+          <button class="tab" role="tab" id="tabbtn-tests" data-tab="tests" aria-controls="tab-tests">Edge-case tests</button>
+        </div>
+
+        <section class="panel tab-panel" id="tab-timeline" role="tabpanel" aria-labelledby="tabbtn-timeline">
+          <div class="algo-bar">
+            <div class="seg" id="algo-seg" role="group" aria-label="Scheduling algorithm"></div>
+            <p class="blurb" id="algo-blurb"></p>
+          </div>
+          <div class="verdict" id="verdict"></div>
+          <div class="gantt-scroll" id="gantt"></div>
+          <div class="legend" aria-hidden="true">
+            <span><svg width="12" height="10"><path d="M6 1 L11 9 H1 Z" style="fill:var(--ink)"/></svg>Release</span>
+            <span><svg width="12" height="12"><line x1="6" y1="2" x2="6" y2="12" style="stroke:var(--muted);stroke-dasharray:2 2"/><path d="M6 6 L1 0 H11 Z" style="fill:var(--muted)"/></svg>Deadline</span>
+            <span><svg width="12" height="12"><line x1="6" y1="2" x2="6" y2="12" style="stroke:var(--miss);stroke-width:2"/><path d="M6 6 L1 0 H11 Z" style="fill:var(--miss)"/></svg>Missed deadline</span>
+            <span><svg width="18" height="10"><defs><pattern id="lg-h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" style="fill:var(--miss)"/></pattern></defs><rect width="18" height="10" rx="2" style="fill:var(--c2)"/><rect width="18" height="10" rx="2" fill="url(#lg-h)" opacity=".75"/></svg>Running late</span>
+            <span><svg width="18" height="10"><rect width="18" height="10" rx="2" style="fill:var(--idle)"/></svg>Idle</span>
+          </div>
+          <div class="scrub">
+            <label for="cursor">Inspect time</label>
+            <input type="range" id="cursor" min="0" step="0.5" value="0">
+          </div>
+          <div class="readout" id="readout" aria-live="polite"></div>
+
+          <h3 class="section-gap">Per-task results</h3>
+          <div class="table-scroll"><table class="data" id="metrics"></table></div>
+
+          <details class="log section-gap">
+            <summary id="log-sum">Event log</summary>
+            <div class="log-scroll"><table class="data ev" id="log"></table></div>
+          </details>
+        </section>
+
+        <section class="panel tab-panel" id="tab-compare" role="tabpanel" aria-labelledby="tabbtn-compare" hidden>
+          <p class="blurb" style="margin-bottom:14px">The same workload and horizon under every algorithm. Green marks the best value in each column.</p>
+          <div class="table-scroll"><table class="data" id="cmp-table"></table></div>
+          <h3 class="section-gap" style="margin-bottom:10px">CPU timeline per algorithm</h3>
+          <div class="gantt-scroll" id="cmp-gantt"></div>
+          <p class="small-note">CPU busy time is the same for every algorithm here because none of them leaves the CPU idle while work is waiting. Dropping late jobs is the exception.</p>
+        </section>
+
+        <section class="panel tab-panel" id="tab-tests" role="tabpanel" aria-labelledby="tabbtn-tests" hidden>
+          <div class="tests-head">
+            <p class="blurb">Deterministic checks of the engine on edge cases: simultaneous releases, preemption, idle CPU, ties and overload. They run against the same code that draws the timeline.</p>
+            <div class="row-btns" style="margin:0"><span id="test-sum" class="chip"></span><button class="btn small" id="run-tests" type="button">Run again</button></div>
+          </div>
+          <ul class="tests-list" id="tests"></ul>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <footer>Time is in abstract units and context switches cost nothing. Simulated results do not imply timing guarantees on physical embedded hardware.</footer>
+</div>
+
+<script>
+'use strict';
+const EPS = 1e-9;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = x => x === Infinity ? '∞' : String(Math.round(x * 1000) / 1000);
+const fmt2 = x => (x == null || isNaN(x)) ? '–' : String(Math.round(x * 100) / 100);
+const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const col = ci => `var(--c${ci % 8 + 1})`;
+
+const ALGOS = [
+  { id: 'fcfs', name: 'FCFS', full: 'First-Come, First-Served', blurb: 'Non-preemptive. Jobs run to completion in arrival order; simultaneous arrivals go by priority.' },
+  { id: 'rr', name: 'Round Robin', full: 'Round Robin', blurb: 'Ready jobs take turns in time slices of one quantum. A job that uses its slice goes to the back of the queue, behind jobs that arrived at that instant.' },
+  { id: 'fp', name: 'Fixed priority', full: 'Preemptive fixed priority', blurb: 'Preemptive. The ready job whose task has the lowest priority number runs.' },
+  { id: 'rms', name: 'RMS', full: 'Rate Monotonic', blurb: 'Preemptive fixed priority assigned by period: the shorter the period, the higher the priority.' },
+  { id: 'edf', name: 'EDF', full: 'Earliest Deadline First', blurb: 'Preemptive dynamic priority: the ready job with the closest absolute deadline runs.' },
+];
+const algoById = id => ALGOS.find(a => a.id === id);
+
+const PRESETS = {
+  'rms-vs-edf': { label: 'RMS misses, EDF holds (U = 0.97)', algo: 'rms', horizon: 35, quantum: 2, tasks: [
+    { name: 'T1', r: 0, C: 2, p: 1, T: 5 }, { name: 'T2', r: 0, C: 4, p: 2, T: 7 } ] },
+  'rms-ok': { label: 'Three periodic tasks, RMS feasible', algo: 'rms', horizon: 12, quantum: 2, tasks: [
+    { name: 'T1', r: 0, C: 1, p: 1, T: 4 }, { name: 'T2', r: 0, C: 2, p: 2, T: 6 }, { name: 'T3', r: 0, C: 3, p: 3, T: 12 } ] },
+  'control': { label: 'Sensor, control loop, logger + alarm', algo: 'edf', horizon: 40, quantum: 2, tasks: [
+    { name: 'Sensor', r: 0, C: 1, p: 1, T: 5, D: 4 }, { name: 'Control', r: 0, C: 3, p: 2, T: 10 },
+    { name: 'Logger', r: 2, C: 5, p: 4, T: 20 }, { name: 'Alarm', r: 13, C: 2, p: 1, D: 3 } ] },
+  'overload': { label: 'Overloaded (U > 1)', algo: 'edf', horizon: 20, quantum: 2, tasks: [
+    { name: 'T1', r: 0, C: 3, p: 1, T: 4 }, { name: 'T2', r: 0, C: 3, p: 2, T: 5 } ] },
+  'batch': { label: 'Batch jobs: FCFS vs Round Robin', algo: 'rr', horizon: 18, quantum: 2, tasks: [
+    { name: 'A', r: 0, C: 7, p: 3, D: 18 }, { name: 'B', r: 0, C: 3, p: 1, D: 6 },
+    { name: 'C', r: 1, C: 4, p: 2, D: 12 }, { name: 'D', r: 6, C: 2, p: 1, D: 5 } ] },
+};
+const DEFAULT_PRESET = 'rms-vs-edf';
+
+/* ---------------- engine (pure, UI-independent) ---------------- */
+function relD(t) { return t.D != null && t.D > 0 ? t.D : (t.T > 0 ? t.T : Infinity); }
+
+function norm(t, i) {
+  const n = v => (v === '' || v == null || isNaN(v)) ? null : Number(v);
+  return { name: (t.name || '').trim() || `T${i + 1}`, r: n(t.r) ?? 0, C: n(t.C) ?? 0, p: n(t.p) ?? (i + 1),
+           T: n(t.T) && n(t.T) > 0 ? n(t.T) : 0, D: n(t.D) && n(t.D) > 0 ? n(t.D) : null, ci: t.ci ?? i };
+}
+
+function simulate(tasks, cfg) {
+  const H = cfg.horizon, algo = cfg.algo, Q = cfg.quantum > 0 ? cfg.quantum : 1, abort = cfg.missPolicy === 'abort';
+  const jobs = [];
+  tasks.forEach((tk, i) => {
+    const D = relD(tk);
+    const add = (k, rel) => jobs.push({ task: i, k, release: rel, deadline: rel + D, C: tk.C, rem: tk.C,
+      start: null, finish: null, missed: false, dropped: false, done: false });
+    if (tk.T > 0) { for (let k = 0; k < 5000; k++) { const rel = tk.r + k * tk.T; if (rel >= H - EPS) break; add(k, rel); } }
+    else if (tk.r < H - EPS) add(0, tk.r);
+  });
+  // arrival order; simultaneous arrivals by priority, then list order
+  jobs.sort((a, b) => a.release - b.release || tasks[a.task].p - tasks[b.task].p || a.task - b.task);
+
+  const periodKey = i => tasks[i].T > 0 ? tasks[i].T : relD(tasks[i]);
+  const primary = algo === 'edf' ? j => j.deadline : algo === 'rms' ? j => periodKey(j.task) : j => tasks[j.task].p;
+  // true if job a should run before job b
+  function better(a, b, running) {
+    const pa = primary(a), pb = primary(b);
+    if (Math.abs(pa - pb) > EPS) return pa < pb;
+    if (a === running) return true;
+    if (b === running) return false;
+    if (Math.abs(a.release - b.release) > EPS) return a.release < b.release;
+    if (tasks[a.task].p !== tasks[b.task].p) return tasks[a.task].p < tasks[b.task].p;
+    return a.task < b.task;
+  }
+
+  const ready = [], segs = [], events = [], snaps = [];
+  let t = 0, ni = 0, running = null, qLeft = 0, requeue = null, preemptions = 0, guard = 0;
+
+  const addSeg = (job, a, b) => {
+    const last = segs[segs.length - 1];
+    if (last && last.job === job && Math.abs(last.end - a) < EPS) last.end = b;
+    else segs.push({ job, start: a, end: b });
+  };
+  const checkMisses = now => {
+    for (const j of ready.slice()) {
+      if (!j.missed && j.deadline <= now + EPS && j.rem > EPS) {
+        j.missed = true;
+        const ev = { t: j.deadline, type: 'miss', job: j, rem: j.rem };
+        if (abort) {
+          j.dropped = true; ev.dropped = true;
+          ready.splice(ready.indexOf(j), 1);
+          if (running === j) running = null;
+        }
+        events.push(ev);
+      }
+    }
+  };
+
+  while (t < H - EPS && guard++ < 200000) {
+    while (ni < jobs.length && jobs[ni].release <= t + EPS) {
+      const j = jobs[ni++]; ready.push(j); events.push({ t: j.release, type: 'release', job: j });
+    }
+    // RR: a job whose quantum expired goes behind the jobs that just arrived
+    let expired = null;
+    if (requeue) { const ix = ready.indexOf(requeue); if (ix >= 0) { ready.splice(ix, 1); ready.push(requeue); } expired = requeue; requeue = null; }
+    checkMisses(t);
+
+    let pick = null;
+    if (ready.length) {
+      if (algo === 'fcfs') pick = running && ready.includes(running) ? running : ready[0];
+      else if (algo === 'rr') {
+        if (running && ready.includes(running) && qLeft > EPS) pick = running;
+        else { pick = ready[0]; qLeft = Q; }
+      } else { pick = ready[0]; for (const j of ready) if (j !== pick && better(j, pick, running)) pick = j; }
+    }
+    if (running && pick !== running && ready.includes(running)) {
+      preemptions++; events.push({ t, type: 'preempt', job: running, by: pick, quantum: expired === running });
+    }
+    if (pick && pick !== running) {
+      events.push({ t, type: pick.start == null ? 'start' : 'resume', job: pick });
+      if (pick.start == null) pick.start = t;
+    }
+    const others = ready.filter(j => j !== pick);
+    if (algo !== 'fcfs' && algo !== 'rr') others.sort((a, b) => better(a, b, null) ? -1 : 1);
+    snaps.push({ t, run: pick, rem: pick ? pick.rem : 0, ready: others });
+    running = pick;
+
+    let next = H;
+    if (ni < jobs.length) next = Math.min(next, jobs[ni].release);
+    for (const j of ready) if (!j.missed && j.deadline > t + EPS) next = Math.min(next, j.deadline);
+    if (pick) { next = Math.min(next, t + pick.rem); if (algo === 'rr') next = Math.min(next, t + qLeft); }
+    if (next <= t + EPS) next = t + 1e-6;
+
+    addSeg(pick, t, next);
+    if (pick) { pick.rem -= next - t; if (algo === 'rr') qLeft -= next - t; }
+    t = next;
+    if (pick && pick.rem <= EPS) {
+      pick.rem = 0; pick.done = true; pick.finish = t;
+      ready.splice(ready.indexOf(pick), 1);
+      events.push({ t, type: 'complete', job: pick, late: pick.missed });
+      running = null;
+    } else if (pick && algo === 'rr' && qLeft <= EPS) requeue = pick;
+  }
+  checkMisses(H);
+
+  let switches = 0, prev = null, busy = 0;
+  for (const s of segs) if (s.job) { if (prev && prev !== s.job) switches++; prev = s.job; busy += s.end - s.start; }
+
+  const perTask = tasks.map((tk, i) => {
+    const js = jobs.filter(j => j.task === i), done = js.filter(j => j.done);
+    const resp = done.map(j => j.finish - j.release);
+    return { jobs: js.length, done: done.length, missed: js.filter(j => j.missed).length,
+      avgR: avg(resp), avgW: avg(done.map(j => j.finish - j.release - j.C)), maxR: resp.length ? Math.max(...resp) : null,
+      unfinished: js.filter(j => !j.done && !j.dropped).length };
+  });
+  const done = jobs.filter(j => j.done), resp = done.map(j => j.finish - j.release);
+  const firstMiss = events.find(e => e.type === 'miss') || null;
+  return { H, jobs, segs, events, snaps, perTask, firstMiss, totals: {
+    released: jobs.length, done: done.length, misses: jobs.filter(j => j.missed).length,
+    avgR: avg(resp), avgW: avg(done.map(j => j.finish - j.release - j.C)), maxR: resp.length ? Math.max(...resp) : null,
+    busy, util: busy / H, switches, preemptions, unfinished: jobs.filter(j => !j.done && !j.dropped).length } };
+}
+
+function gcd(a, b) { while (b) [a, b] = [b, a % b]; return a; }
+function hyperperiod(tasks) {
+  const ps = tasks.filter(t => t.T > 0).map(t => t.T);
+  if (!ps.length || !ps.every(Number.isInteger)) return null;
+  let l = 1; for (const p of ps) { l = l / gcd(l, p) * p; if (l > 100000) return null; }
+  return l;
+}
+function suggestHorizon(tasks) {
+  if (!tasks.length) return 20;
+  const maxR = Math.max(0, ...tasks.map(t => t.r)), h = hyperperiod(tasks);
+  const oneShot = Math.max(0, ...tasks.filter(t => !(t.T > 0)).map(t => t.r + (isFinite(relD(t)) ? relD(t) : t.C)));
+  const work = maxR + tasks.reduce((s, t) => s + t.C, 0);
+  const v = h ? Math.max(maxR + h, oneShot) : Math.max(oneShot, work);
+  return Math.min(2000, Math.ceil(v));
+}
+function responseTimes(periodic) {
+  const order = periodic.map((t, i) => ({ t, i })).sort((a, b) => a.t.T - b.t.T || a.t.p - b.t.p || a.i - b.i);
+  return order.map(({ t }, idx) => {
+    const hp = order.slice(0, idx).map(o => o.t), D = relD(t);
+    let R = t.C;
+    for (let it = 0; it < 1000; it++) {
+      const Rn = t.C + hp.reduce((s, h) => s + Math.ceil((R - EPS) / h.T) * h.C, 0);
+      if (Math.abs(Rn - R) < EPS) { R = Rn; break; }
+      R = Rn; if (R > D + EPS) break;
+    }
+    return { t, R, D, ok: R <= D + EPS };
+  });
+}
+
+/* ---------------- state ---------------- */
+let uid = 1;
+const mkTask = o => ({ id: uid++, name: o.name ?? '', r: o.r ?? 0, C: o.C ?? 1, p: o.p ?? null, T: o.T ?? null, D: o.D ?? null });
+function fromPreset(key) {
+  const P = PRESETS[key];
+  return { preset: key, algo: P.algo, quantum: P.quantum ?? 2, horizon: P.horizon, missPolicy: 'continue', tasks: P.tasks.map(mkTask), cursor: null, tab: S ? S.tab : 'timeline' };
+}
+const STORE = 'rt-sched-sim-v1';
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(exportObj())); localStorage.setItem(STORE + '-tab', S.tab); } catch (e) {}
+}
+function exportObj() {
+  return { algo: S.algo, quantum: S.quantum, horizon: S.horizon, missPolicy: S.missPolicy,
+    tasks: S.tasks.map(({ name, r, C, p, T, D }) => ({ name, r, C, p, T, D })) };
+}
+function fromObj(o) {
+  if (!o || !Array.isArray(o.tasks) || !o.tasks.length) throw new Error('The JSON needs a non-empty "tasks" array.');
+  if (o.tasks.length > 16) throw new Error('Up to 16 tasks are supported.');
+  const numOrNull = v => (v === '' || v == null) ? null : (isFinite(Number(v)) ? Number(v) : null);
+  return { preset: '', algo: algoById(o.algo) ? o.algo : 'edf', quantum: Number(o.quantum) > 0 ? Number(o.quantum) : 2,
+    horizon: Math.min(2000, Math.max(1, Number(o.horizon) || 20)), missPolicy: o.missPolicy === 'abort' ? 'abort' : 'continue',
+    tasks: o.tasks.map(t => mkTask({ name: String(t.name ?? '').slice(0, 12), r: numOrNull(t.r) ?? 0, C: numOrNull(t.C) ?? 1, p: numOrNull(t.p), T: numOrNull(t.T), D: numOrNull(t.D) })),
+    cursor: null, tab: S ? S.tab : 'timeline' };
+}
+let S = null;
+try { const raw = localStorage.getItem(STORE); if (raw) S = fromObj(JSON.parse(raw)); } catch (e) { S = null; }
+if (!S) S = fromPreset(DEFAULT_PRESET);
+try { const tb = localStorage.getItem(STORE + '-tab'); if (['timeline', 'compare', 'tests'].includes(tb)) S.tab = tb; } catch (e) {}
+let LAST = null;
+
+function taskErrors(t) {
+  const e = [];
+  if (!(Number(t.C) > 0)) e.push('C');
+  if (t.r != null && t.r !== '' && Number(t.r) < 0) e.push('r');
+  if (t.T != null && t.T !== '' && Number(t.T) < 0) e.push('T');
+  if (t.D != null && t.D !== '' && !(Number(t.D) > 0)) e.push('D');
+  return e;
+}
+function simTasks() {
+  const out = [];
+  S.tasks.forEach((t, i) => { if (!taskErrors(t).length) out.push(norm({ ...t, ci: i }, i)); });
+  return out;
+}
+const cfg = algo => ({ algo: algo || S.algo, quantum: S.quantum, horizon: S.horizon, missPolicy: S.missPolicy });
+
+/* ---------------- editor ---------------- */
+const FIELDS = [['r', 'Release time'], ['C', 'Execution time'], ['p', 'Priority'], ['T', 'Period'], ['D', 'Relative deadline']];
+function renderEditor() {
+  const body = $('#task-body');
+  body.innerHTML = S.tasks.map((t, i) => {
+    const errs = taskErrors(t);
+    return `<tr data-id="${t.id}">
+      <td><div class="name-cell"><span class="swatch" style="background:${col(i)}"></span><input id="t${t.id}-name" data-f="name" value="${esc(t.name)}" maxlength="12" aria-label="Task ${i + 1} name" placeholder="T${i + 1}"></div></td>
+      ${FIELDS.map(([f, l]) => `<td><input id="t${t.id}-${f}" data-f="${f}" type="number" inputmode="decimal" step="any" min="0" value="${t[f] ?? ''}" placeholder="${f === 'p' ? i + 1 : f === 'T' ? '–' : f === 'D' ? (t.T > 0 ? 'T' : '∞') : ''}" aria-label="${l} of task ${i + 1}" class="${errs.includes(f) ? 'bad' : ''}"></td>`).join('')}
+      <td><button class="icon-btn" type="button" data-del="${t.id}" aria-label="Remove task ${esc(t.name || i + 1)}" ${S.tasks.length < 2 ? 'disabled' : ''}>×</button></td>
+    </tr>`;
+  }).join('');
+  showErrors();
+}
+function showErrors() {
+  const bad = S.tasks.map((t, i) => ({ t, i, e: taskErrors(t) })).filter(x => x.e.length);
+  const el = $('#task-errors');
+  el.hidden = !bad.length;
+  el.textContent = bad.length ? `Left out of the simulation: ${bad.map(x => x.t.name || 'T' + (x.i + 1)).join(', ')}. Execution time must be above 0, other values 0 or more, and a deadline above 0.` : '';
+}
+function syncSettings() {
+  $('#horizon').value = S.horizon; $('#quantum').value = S.quantum; $('#miss-policy').value = S.missPolicy;
+  $('#preset').value = S.preset || '';
+}
+function markCustom() { if (S.preset) { S.preset = ''; $('#preset').value = ''; } }
+
+$('#task-body').addEventListener('input', e => {
+  const inp = e.target, tr = inp.closest('tr'); if (!tr) return;
+  const t = S.tasks.find(x => x.id === +tr.dataset.id), f = inp.dataset.f;
+  if (f === 'name') t.name = inp.value;
+  else t[f] = inp.value === '' ? null : Number(inp.value);
+  const errs = taskErrors(t);
+  tr.querySelectorAll('input[data-f]').forEach(x => x.classList.toggle('bad', errs.includes(x.dataset.f)));
+  if (f === 'T') { const d = tr.querySelector('[data-f="D"]'); d.placeholder = t.T > 0 ? 'T' : '∞'; }
+  showErrors(); markCustom(); S.cursor = null; update();
+});
+$('#task-body').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b || S.tasks.length < 2) return;
+  S.tasks = S.tasks.filter(t => t.id !== +b.dataset.del);
+  markCustom(); S.cursor = null; renderEditor(); update();
+});
+$('#add-task').addEventListener('click', () => {
+  if (S.tasks.length >= 16) return;
+  const used = new Set(S.tasks.map(t => t.name)); let n = S.tasks.length + 1; while (used.has('T' + n)) n++;
+  S.tasks.push(mkTask({ name: 'T' + n, r: 0, C: 1, p: S.tasks.length + 1, T: 10 }));
+  markCustom(); renderEditor(); update();
+  $(`#t${S.tasks[S.tasks.length - 1].id}-C`).focus();
+});
+$('#horizon').addEventListener('input', e => { const v = Number(e.target.value); if (v > 0) { S.horizon = Math.min(2000, v); markCustom(); S.cursor = null; update(); } });
+$('#quantum').addEventListener('input', e => { const v = Number(e.target.value); if (v > 0) { S.quantum = v; markCustom(); update(); } });
+$('#miss-policy').addEventListener('change', e => { S.missPolicy = e.target.value; markCustom(); update(); });
+$('#use-hyper').addEventListener('click', () => { S.horizon = suggestHorizon(simTasks()); $('#horizon').value = S.horizon; markCustom(); S.cursor = null; update(); });
+$('#preset').innerHTML = `<option value="">Custom</option>` + Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('');
+$('#preset').addEventListener('change', e => { if (!e.target.value) return; S = fromPreset(e.target.value); renderEditor(); syncSettings(); renderAlgoSeg(); update(); });
+
+/* ---------------- analysis ---------------- */
+function renderAnalysis(tasks) {
+  const el = $('#analysis'), per = tasks.filter(t => t.T > 0), n = per.length;
+  const h = hyperperiod(tasks);
+  if (!n) { el.innerHTML = `<p class="small-note">No periodic tasks. Utilization tests apply to periodic tasks; the timeline still shows every one-shot job and its deadline.</p>`; return; }
+  const U = per.reduce((s, t) => s + t.C / t.T, 0), bound = n * (Math.pow(2, 1 / n) - 1);
+  const dens = per.reduce((s, t) => s + t.C / Math.min(relD(t), t.T), 0);
+  const implicit = per.every(t => Math.abs(relD(t) - t.T) < EPS);
+  const rt = responseTimes(per), rtOk = rt.every(x => x.ok);
+  const max = Math.max(1.2, U * 1.08), pct = v => (Math.min(v, max) / max * 100).toFixed(2) + '%';
+  const offsets = tasks.some(t => t.r > 0) || per.length < tasks.length;
+  const checks = [];
+  checks.push(U <= bound + EPS
+    ? ['ok', 'RMS: Liu & Layland bound', `U ≤ ${n}(2^(1/${n}) − 1) = ${fmt2(bound)}, so RMS meets every deadline.`]
+    : ['warn', 'RMS: Liu & Layland bound', `U > ${fmt2(bound)}. The bound cannot decide; the response-time test below does.`]);
+  checks.push(rtOk
+    ? ['ok', 'RMS: response-time test', 'Every worst-case response time R fits within its deadline.']
+    : ['miss', 'RMS: response-time test', `${rt.filter(x => !x.ok).map(x => esc(x.t.name)).join(', ')} can miss: R exceeds D.`]);
+  if (U > 1 + EPS) checks.push(['miss', 'EDF', `U > 1: demand exceeds the CPU, so some job misses under any algorithm.`]);
+  else if (implicit) checks.push(['ok', 'EDF', 'U ≤ 1 with deadlines equal to periods, so EDF meets every deadline.']);
+  else if (dens <= 1 + EPS) checks.push(['ok', 'EDF: density test', `Σ C / min(D, T) = ${fmt2(dens)} ≤ 1, so EDF meets every deadline.`]);
+  else checks.push(['warn', 'EDF: density test', `Σ C / min(D, T) = ${fmt2(dens)} > 1. The test cannot decide; check the timeline.`]);
+  const label = { ok: 'Pass', warn: 'Unsure', miss: 'Fail' };
+  el.innerHTML = `
+    <div class="u-row"><span class="u-big">U = ${fmt2(U)}</span><span class="u-sub">CPU demand Σ C/T of ${n} periodic task${n > 1 ? 's' : ''}${h ? ` · hyperperiod ${h}` : ''}</span></div>
+    <div class="meter" role="img" aria-label="Utilization ${fmt2(U)} against the RMS bound ${fmt2(bound)} and the limit 1.0">
+      <div class="meter-track"><div class="meter-fill ${U > 1 + EPS ? 'over' : ''}" style="width:${pct(U)}"></div>
+        <span class="mark down" style="left:${pct(bound)}"><b>RMS ${fmt2(bound)}</b></span>
+        <span class="mark up" style="left:${pct(1)}"><b>1.0</b></span>
+      </div>
+    </div>
+    <ul class="checks">${checks.map(([k, t, d]) => `<li><span class="pill ${k}">${label[k]}</span><span class="t">${t}</span><span class="d">${d}</span></li>`).join('')}</ul>
+    <h3 class="section-gap" style="margin-bottom:6px">Worst-case response times under RMS</h3>
+    <div class="table-scroll"><table class="data">
+      <thead><tr><th>Task</th><th>C</th><th>T</th><th>D</th><th>R</th><th></th></tr></thead>
+      <tbody>${rt.map(x => `<tr><td><span class="tname"><span class="swatch" style="background:${col(x.t.ci)}"></span>${esc(x.t.name)}</span></td><td>${fmt(x.t.C)}</td><td>${fmt(x.t.T)}</td><td>${fmt(x.D)}</td><td class="${x.ok ? '' : 'bad'}">${x.ok ? fmt(x.R) : '> ' + fmt(x.D)}</td><td><span class="pill ${x.ok ? 'ok' : 'miss'}">${x.ok ? 'R ≤ D' : 'Miss'}</span></td></tr>`).join('')}</tbody>
+    </table></div>
+    ${offsets ? `<p class="small-note">These tests assume periodic tasks released together at t = 0. Release offsets and one-shot jobs only show up in the timeline.</p>` : ''}`;
+}
+
+/* ---------------- gantt ---------------- */
+let svgN = 0;
+function niceStep(H, px) {
+  for (const c of [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]) if (c * px >= 30) return c;
+  return 1000;
+}
+function drawGantt(tasks, rows, o) {
+  const H = o.H, lw = o.labelW, padR = 18;
+  const px = Math.max(o.minPx || 10, (Math.max(260, o.width) - lw - padR) / H);
+  const X = t => lw + t * px;
+  const gap = o.gap ?? 12;
+  let y = 16;
+  rows.forEach(r => { r.h = r.type === 'cpu' ? 30 : 22; r.y = y; y += r.h + gap; });
+  const bottom = y - gap, W = Math.ceil(lw + H * px + padR), Ht = bottom + 26;
+  const pid = 'hatch' + (++svgN);
+  let s = `<svg class="gantt" width="${W}" height="${Ht}" viewBox="0 0 ${W} ${Ht}" data-px="${px}" data-lw="${lw}" data-h="${H}" role="img" aria-label="${esc(o.aria)}">
+    <defs><pattern id="${pid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" style="fill:var(--miss)"/></pattern></defs>`;
+  const step = niceStep(H, px);
+  let lastTick = 0;
+  for (let t = 0; t <= H + EPS; t += step) {
+    const x = X(t);
+    s += `<line class="g-grid" x1="${x}" x2="${x}" y1="${rows[0].y - 6}" y2="${bottom + 3}"/><text class="g-tick" x="${x}" y="${bottom + 18}" text-anchor="middle">${fmt(t)}</text>`;
+    lastTick = t;
+  }
+  if ((H - lastTick) * px > 26) s += `<line class="g-grid" x1="${X(H)}" x2="${X(H)}" y1="${rows[0].y - 6}" y2="${bottom + 3}"/><text class="g-tick" x="${X(H)}" y="${bottom + 18}" text-anchor="middle">${fmt(H)}</text>`;
+
+  for (const r of rows) {
+    s += `<rect class="g-row" x="${lw}" y="${r.y}" width="${H * px}" height="${r.h}"/>`;
+    s += `<text class="g-label ${r.type === 'cpu' ? 'cpu' : ''}" x="${lw - 10}" y="${r.y + r.h / 2 + 4}" text-anchor="end">${esc(r.label)}</text>`;
+    const segs = r.type === 'cpu' ? r.res.segs : r.res.segs.filter(g => g.job && g.job.task === r.i);
+    for (const g of segs) {
+      const x = X(g.start) + 0.5, w = Math.max(1, (g.end - g.start) * px - 1);
+      if (!g.job) {
+        s += `<rect class="g-idle" x="${x}" y="${r.y + 3}" width="${w}" height="${r.h - 6}" rx="2"><title>Idle ${fmt(g.start)} → ${fmt(g.end)}</title></rect>`;
+        if (w > 34 && r.type === 'cpu') s += `<text class="g-idle-t" x="${x + w / 2}" y="${r.y + r.h / 2 + 3.5}" text-anchor="middle">idle</text>`;
+        continue;
+      }
+      const tk = tasks[g.job.task], j = g.job;
+      s += `<rect x="${x}" y="${r.y}" width="${w}" height="${r.h}" rx="2" style="fill:${col(tk.ci)}"><title>${esc(tk.name)} job ${j.k + 1} · runs ${fmt(g.start)} → ${fmt(g.end)} · released ${fmt(j.release)} · deadline ${fmt(j.deadline)}</title></rect>`;
+      if (j.missed && g.end > j.deadline + EPS) {
+        const a = Math.max(g.start, j.deadline);
+        s += `<rect x="${X(a) + 0.5}" y="${r.y}" width="${Math.max(1, (g.end - a) * px - 1)}" height="${r.h}" rx="2" fill="url(#${pid})" opacity=".7" pointer-events="none"/>`;
+      }
+      const label = tk.name, fits = w >= label.length * 7 + 8;
+      if (fits) s += `<text class="g-in" x="${x + w / 2}" y="${r.y + r.h / 2 + 4}" text-anchor="middle">${esc(label)}</text>`;
+    }
+    if (r.type === 'task') {
+      for (const j of r.res.jobs) {
+        if (j.task !== r.i) continue;
+        const xr = X(j.release);
+        s += `<path class="g-rel" d="M${xr} ${r.y + r.h - 7} l4.5 7 h-9 z"><title>${esc(tasks[j.task].name)} job ${j.k + 1} released at ${fmt(j.release)}</title></path>`;
+        if (isFinite(j.deadline) && j.deadline <= H + EPS) {
+          const xd = X(j.deadline), m = j.missed ? ' miss' : '';
+          s += `<line class="g-dl${m}" x1="${xd}" x2="${xd}" y1="${r.y - 2}" y2="${r.y + r.h}"/><path class="g-dlh${m}" d="M${xd} ${r.y + 3} l-4.5 -7 h9 z"><title>${esc(tasks[j.task].name)} job ${j.k + 1} deadline ${fmt(j.deadline)}${j.missed ? ' (missed)' : ''}</title></path>`;
+        }
+      }
+    } else {
+      for (const j of r.res.jobs) if (j.missed) {
+        const xd = X(j.deadline);
+        s += `<path class="g-dlh miss" d="M${xd} ${r.y + 3} l-4.5 -7 h9 z"><title>${esc(tasks[j.task].name)} job ${j.k + 1} missed its deadline at ${fmt(j.deadline)}</title></path>`;
+      }
+    }
+  }
+  if (o.cursor != null) {
+    const xc = X(o.cursor);
+    s += `<line class="g-cursor" x1="${xc}" x2="${xc}" y1="${rows[0].y - 10}" y2="${bottom + 4}"/><text class="g-cursor-t" x="${xc + 4}" y="${rows[0].y - 8}">t=${fmt(o.cursor)}</text>`;
+  }
+  return s + '</svg>';
+}
+function ganttWidth(el) { return Math.max(300, el.clientWidth - 2); }
+
+/* ---------------- timeline view ---------------- */
+const lab = (j, tasks) => `${tasks[j.task].name}#${j.k + 1}`;
+function evText(e, tasks) {
+  const L = esc(lab(e.job, tasks));
+  switch (e.type) {
+    case 'release': return `${L} released` + (isFinite(e.job.deadline) ? `, deadline ${fmt(e.job.deadline)}` : '');
+    case 'start': return `${L} starts`;
+    case 'resume': return `${L} resumes`;
+    case 'preempt': return e.quantum ? `${L} used its quantum and goes to the back of the queue` : `${L} preempted by ${esc(lab(e.by, tasks))}`;
+    case 'complete': return `${L} completes, response time ${fmt(e.t - e.job.release)}` + (e.late ? ' (late)' : '');
+    case 'miss': return `${L} misses its deadline with ${fmt(e.rem)} left` + (e.dropped ? '; job dropped' : '');
+  }
+  return '';
+}
+function renderAlgoSeg() {
+  $('#algo-seg').innerHTML = ALGOS.map(a => `<button type="button" data-algo="${a.id}" aria-pressed="${a.id === S.algo}" title="${esc(a.full)}">${esc(a.name)}</button>`).join('');
+  $('#algo-blurb').innerHTML = `<b>${esc(algoById(S.algo).full)}.</b> ${esc(algoById(S.algo).blurb)}`;
+}
+$('#algo-seg').addEventListener('click', e => {
+  const b = e.target.closest('[data-algo]'); if (!b) return;
+  S.algo = b.dataset.algo; markCustom(); S.cursor = null; renderAlgoSeg(); update();
+});
+
+function renderTimeline() {
+  const { tasks, res } = LAST, T = res.totals;
+  if (S.cursor == null) S.cursor = res.firstMiss ? Math.min(res.H, res.firstMiss.t) : 0;
+  const chips = [];
+  if (!tasks.length) chips.push(`<span class="chip warn">No valid tasks to simulate</span>`);
+  else if (T.misses) chips.push(`<span class="chip miss">${T.misses} deadline miss${T.misses > 1 ? 'es' : ''}, first at t = ${fmt(res.firstMiss.t)} (${esc(lab(res.firstMiss.job, tasks))})</span>`);
+  else chips.push(`<span class="chip ok">All deadlines met up to t = ${fmt(res.H)}</span>`);
+  chips.push(`<span class="chip">CPU busy ${fmt2(T.util * 100)}%</span>`);
+  chips.push(`<span class="chip">Avg response ${fmt2(T.avgR)}</span>`);
+  chips.push(`<span class="chip">Context switches ${T.switches}</span>`);
+  chips.push(`<span class="chip">Preemptions ${T.preemptions}</span>`);
+  if (T.unfinished) chips.push(`<span class="chip warn">${T.unfinished} job${T.unfinished > 1 ? 's' : ''} unfinished at the horizon</span>`);
+  $('#verdict').innerHTML = chips.join('');
+  drawMain();
+
+  const r = $('#cursor'); r.max = res.H; r.step = res.H > 400 ? 1 : 0.5; r.value = S.cursor;
+  renderReadout();
+
+  const rows = res.perTask.map((p, i) => `<tr><td><span class="tname"><span class="swatch" style="background:${col(tasks[i].ci)}"></span>${esc(tasks[i].name)}</span></td><td>${p.jobs}</td><td>${p.done}</td><td class="${p.missed ? 'bad' : ''}">${p.missed}</td><td>${fmt2(p.avgR)}</td><td>${fmt2(p.avgW)}</td><td>${fmt2(p.maxR)}</td></tr>`).join('');
+  $('#metrics').innerHTML = `<thead><tr><th>Task</th><th>Jobs</th><th>Done</th><th>Missed</th><th>Avg response</th><th>Avg waiting</th><th>Max response</th></tr></thead><tbody>${rows}
+    <tr class="total"><td>All tasks</td><td>${T.released}</td><td>${T.done}</td><td class="${T.misses ? 'bad' : ''}">${T.misses}</td><td>${fmt2(T.avgR)}</td><td>${fmt2(T.avgW)}</td><td>${fmt2(T.maxR)}</td></tr></tbody>`;
+  $('#log-sum').textContent = `Event log (${res.events.length} events)`;
+  $('#log').innerHTML = `<thead><tr><th>Time</th><th>Event</th></tr></thead><tbody>${res.events.map(e => `<tr class="${e.type === 'miss' ? 'ev-miss' : ''}"><td>${fmt(e.t)}</td><td>${evText(e, tasks)}</td></tr>`).join('')}</tbody>`;
+}
+function drawMain() {
+  const { tasks, res } = LAST, el = $('#gantt');
+  const rows = [{ type: 'cpu', res, label: 'CPU' }, ...tasks.map((t, i) => ({ type: 'task', res, i, label: t.name }))];
+  el.innerHTML = drawGantt(tasks, rows, { H: res.H, labelW: 76, width: ganttWidth(el), cursor: S.cursor, aria: `CPU timeline under ${algoById(S.algo).full}` });
+}
+function renderReadout() {
+  const { tasks, res } = LAST, t = S.cursor;
+  let snap = null; for (const x of res.snaps) { if (x.t <= t + EPS) snap = x; else break; }
+  const chip = j => `<span class="jchip"><i style="background:${col(tasks[j.task].ci)}"></i>${esc(lab(j, tasks))}</span>`;
+  const at = res.events.filter(e => Math.abs(e.t - t) < EPS);
+  let html = `<div class="now">t = ${fmt(t)}</div>`;
+  if (t >= res.H - EPS) html += `<div class="line muted">End of the simulated horizon.</div>`;
+  else if (!snap || !snap.run) html += `<div class="line"><span class="k">CPU</span><span class="muted">Idle, no job is ready</span></div>`;
+  else {
+    const j = snap.run, left = snap.rem - (t - snap.t);
+    html += `<div class="line"><span class="k">Running</span>${chip(j)}<span class="muted">${fmt(Math.max(0, left))} of ${fmt(j.C)} left · deadline ${fmt(j.deadline)}</span></div>`;
+  }
+  if (t < res.H - EPS) html += `<div class="line"><span class="k">${S.algo === 'fcfs' || S.algo === 'rr' ? 'Queue' : 'Waiting'}</span>${snap && snap.ready.length ? snap.ready.map(chip).join('') : '<span class="muted">empty</span>'}</div>`;
+  html += `<div class="line"><span class="k">At this instant</span>${at.length ? at.map(e => `<span class="${e.type === 'miss' ? '' : 'muted'}" style="${e.type === 'miss' ? 'color:var(--miss);font-weight:600' : ''}">${evText(e, tasks)}.</span>`).join(' ') : '<span class="muted">no events</span>'}</div>`;
+  $('#readout').innerHTML = html;
+}
+function setCursor(t) {
+  S.cursor = Math.max(0, Math.min(LAST.res.H, t));
+  $('#cursor').value = S.cursor; drawMain(); renderReadout();
+}
+$('#cursor').addEventListener('input', e => setCursor(Number(e.target.value)));
+$('#gantt').addEventListener('click', e => {
+  const svg = e.target.closest('svg.gantt'); if (!svg) return;
+  const rect = svg.getBoundingClientRect(), px = +svg.dataset.px, lw = +svg.dataset.lw;
+  const t = (e.clientX - rect.left - lw) / px;
+  const stp = LAST.res.H > 400 ? 1 : 0.5;
+  setCursor(Math.round(t / stp) * stp);
+});
+
+/* ---------------- compare view ---------------- */
+function renderCompare() {
+  const tasks = LAST.tasks;
+  const runs = ALGOS.map(a => ({ a, res: simulate(tasks, cfg(a.id)) }));
+  const cols = [['misses', 'Misses'], ['avgR', 'Avg response'], ['avgW', 'Avg waiting'], ['maxR', 'Max response'], ['switches', 'Ctx switches'], ['preemptions', 'Preemptions'], ['unfinished', 'Unfinished']];
+  const best = {};
+  for (const [k] of cols) { const v = runs.map(r => r.res.totals[k]).filter(x => x != null); best[k] = v.length ? Math.min(...v) : null; }
+  const cell = (k, v) => {
+    const cls = k === 'misses' && v > 0 ? 'bad' : (v != null && best[k] != null && Math.abs(v - best[k]) < 1e-6 && runs.some(r => Math.abs((r.res.totals[k] ?? 0) - v) > 1e-6) ? 'best' : '');
+    return `<td class="${cls}">${k === 'misses' || k === 'switches' || k === 'preemptions' || k === 'unfinished' ? v : fmt2(v)}</td>`;
+  };
+  $('#cmp-table').innerHTML = `<thead><tr><th>Algorithm</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${runs.map(r => `<tr><td><b style="font-family:var(--f-body)">${esc(r.a.name)}</b>${r.a.id === 'rr' ? ` <span class="muted">q = ${fmt(S.quantum)}</span>` : ''}</td>${cols.map(([k]) => cell(k, r.res.totals[k])).join('')}<td class="cmp-actions"><button class="btn small" type="button" data-view="${r.a.id}">View timeline</button></td></tr>`).join('')}</tbody>`;
+  const el = $('#cmp-gantt');
+  const rows = runs.map(r => ({ type: 'cpu', res: r.res, label: r.a.name }));
+  el.innerHTML = drawGantt(tasks, rows, { H: S.horizon, labelW: 104, width: ganttWidth(el), gap: 10, aria: 'CPU timelines for each algorithm' });
+}
+$('#cmp-table').addEventListener('click', e => {
+  const b = e.target.closest('[data-view]'); if (!b) return;
+  S.algo = b.dataset.view; S.cursor = null; renderAlgoSeg(); setTab('timeline'); update();
+});
+
+/* ---------------- tests ---------------- */
+const segStr = (res, tasks) => res.segs.map(s => `${s.job ? tasks[s.job.task].name : 'idle'} ${fmt(s.start)}-${fmt(s.end)}`).join(', ');
+const C = (algo, horizon, extra = {}) => ({ algo, horizon, quantum: 2, missPolicy: 'continue', ...extra });
+const TESTS = [
+  { name: 'Idle CPU before the first release', why: 'Nothing runs before a job exists, and the CPU idles after the last one finishes.',
+    tasks: [{ name: 'A', r: 2, C: 1 }], cfg: C('fcfs', 5), want: 'idle 0-2, A 2-3, idle 3-5' },
+  { name: 'Simultaneous release goes by priority', why: 'Two jobs arrive at t = 0; FCFS breaks the tie with the priority field.',
+    tasks: [{ name: 'A', C: 2, p: 2 }, { name: 'B', C: 1, p: 1 }], cfg: C('fcfs', 3), want: 'B 0-1, A 1-3' },
+  { name: 'FCFS never preempts', why: 'A high-priority arrival waits for the running job to finish.',
+    tasks: [{ name: 'A', C: 4, p: 3 }, { name: 'B', r: 1, C: 1, p: 1 }], cfg: C('fcfs', 5), want: 'A 0-4, B 4-5' },
+  { name: 'EDF preempts for a closer deadline', why: 'B arrives at t = 1 with deadline 2 and takes the CPU from A (deadline 10).',
+    tasks: [{ name: 'A', C: 4, D: 10 }, { name: 'B', r: 1, C: 1, D: 1 }], cfg: C('edf', 5), want: 'A 0-1, B 1-2, A 2-5', misses: 0 },
+  { name: 'Round Robin rotates every quantum', why: 'Quantum 2, two jobs of length 3.',
+    tasks: [{ name: 'A', C: 3 }, { name: 'B', C: 3 }], cfg: C('rr', 6), want: 'A 0-2, B 2-4, A 4-5, B 5-6' },
+  { name: 'RR: a new arrival queues ahead of the preempted job', why: 'B arrives at t = 2, the instant A uses its quantum; B goes first.',
+    tasks: [{ name: 'A', C: 4 }, { name: 'B', r: 2, C: 1 }], cfg: C('rr', 5), want: 'A 0-2, B 2-3, A 3-5' },
+  { name: 'RMS schedules a feasible set exactly', why: 'Periods 4, 6, 12 with U = 0.83 over one hyperperiod.',
+    tasks: PRESETS['rms-ok'].tasks, cfg: C('rms', 12), want: 'T1 0-1, T2 1-3, T3 3-4, T1 4-5, T3 5-6, T2 6-8, T1 8-9, T3 9-10, idle 10-12', misses: 0 },
+  { name: 'RMS misses where EDF does not', why: 'C/T = 2/5 and 4/7, U = 0.97: above the RMS bound, below 1.',
+    tasks: PRESETS['rms-vs-edf'].tasks, cfg: C('rms', 35),
+    check: tasks => { const a = simulate(tasks, C('rms', 35)), b = simulate(tasks, C('edf', 35));
+      return { pass: a.totals.misses > 0 && b.totals.misses === 0 && a.firstMiss.t === 7, got: `RMS ${a.totals.misses} misses (first at ${a.firstMiss ? fmt(a.firstMiss.t) : '–'}), EDF ${b.totals.misses}`, want: 'RMS misses first at 7, EDF 0 misses' }; } },
+  { name: 'Finishing exactly at the deadline is on time', why: 'C = T = 2 gives 100% utilization and no misses.',
+    tasks: [{ name: 'A', C: 2, T: 2 }], cfg: C('edf', 10), want: 'A 0-2, A 2-4, A 4-6, A 6-8, A 8-10', misses: 0 },
+  { name: 'EDF tie keeps the running job', why: 'Equal absolute deadlines: the running job is not preempted.',
+    tasks: [{ name: 'A', C: 3, D: 5 }, { name: 'B', r: 1, C: 1, D: 4 }], cfg: C('edf', 4), want: 'A 0-3, B 3-4', preemptions: 0 },
+  { name: 'Overload produces misses', why: 'U = 3/4 + 3/5 = 1.35, so even EDF must miss.',
+    tasks: PRESETS['overload'].tasks, cfg: C('edf', 20),
+    check: tasks => { const r = simulate(tasks, C('edf', 20)); return { pass: r.totals.misses > 0, got: `${r.totals.misses} misses`, want: 'at least 1 miss' }; } },
+  { name: 'Drop policy removes the late job', why: 'C = 3 with deadline 2: the job is cut off at t = 2.',
+    tasks: [{ name: 'A', C: 3, D: 2 }], cfg: C('edf', 5, { missPolicy: 'abort' }), want: 'A 0-2, idle 2-5', misses: 1 },
+];
+function runTests() {
+  return TESTS.map(tc => {
+    const tasks = tc.tasks.map((t, i) => norm({ r: 0, p: null, T: null, D: null, ...t }, i));
+    if (tc.check) return { tc, ...tc.check(tasks) };
+    const res = simulate(tasks, tc.cfg), got = segStr(res, tasks);
+    let pass = got === tc.want, extra = '';
+    if (tc.misses != null) { pass = pass && res.totals.misses === tc.misses; extra += `; misses ${res.totals.misses}`; }
+    if (tc.preemptions != null) { pass = pass && res.totals.preemptions === tc.preemptions; extra += `; preemptions ${res.totals.preemptions}`; }
+    const wantExtra = (tc.misses != null ? `; misses ${tc.misses}` : '') + (tc.preemptions != null ? `; preemptions ${tc.preemptions}` : '');
+    return { tc, pass, got: got + extra, want: tc.want + wantExtra };
+  });
+}
+function renderTests() {
+  const out = runTests(), n = out.filter(x => x.pass).length;
+  const sum = $('#test-sum'); sum.className = 'chip ' + (n === out.length ? 'ok' : 'miss'); sum.textContent = `${n} of ${out.length} passed`;
+  $('#tests').innerHTML = out.map((r, i) => `<li class="test ${r.pass ? '' : 'fail'}">
+    <span class="pill ${r.pass ? 'ok' : 'miss'}">${r.pass ? 'Pass' : 'Fail'}</span>
+    <span style="font-weight:600">${esc(r.tc.name)}</span>
+    <span class="act"><button class="btn small" type="button" data-load-test="${i}">Open in timeline</button></span>
+    <span class="why">${esc(r.tc.why)}</span>
+    <code>expected: ${esc(r.want)}</code>
+    ${r.pass ? '' : `<code style="color:var(--miss)">got: ${esc(r.got)}</code>`}
+  </li>`).join('');
+}
+$('#run-tests').addEventListener('click', renderTests);
+$('#tests').addEventListener('click', e => {
+  const b = e.target.closest('[data-load-test]'); if (!b) return;
+  const tc = TESTS[+b.dataset.loadTest];
+  S = { ...S, preset: '', algo: tc.cfg.algo, horizon: tc.cfg.horizon, quantum: tc.cfg.quantum, missPolicy: tc.cfg.missPolicy,
+        tasks: tc.tasks.map((t, i) => mkTask({ p: i + 1, ...t })), cursor: null };
+  renderEditor(); syncSettings(); renderAlgoSeg(); setTab('timeline'); update();
+});
+
+/* ---------------- tabs, share, wiring ---------------- */
+function setTab(tab) {
+  S.tab = tab;
+  for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  for (const id of ['timeline', 'compare', 'tests']) $('#tab-' + id).hidden = id !== tab;
+  if (tab === 'compare' && LAST) renderCompare();
+  if (tab === 'timeline' && LAST) drawMain();
+  save();
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
+$('#share').addEventListener('toggle', () => { if ($('#share').open) { $('#json').value = JSON.stringify(exportObj(), null, 2); $('#json-msg').textContent = ''; } });
+$('#json-copy').addEventListener('click', () => {
+  const ta = $('#json'); ta.value = JSON.stringify(exportObj(), null, 2);
+  navigator.clipboard.writeText(ta.value).then(() => { $('#json-msg').textContent = 'Copied'; })
+    .catch(() => { ta.focus(); ta.select(); $('#json-msg').textContent = 'Selected; press Ctrl+C to copy'; });
+});
+$('#json-load').addEventListener('click', () => {
+  try { S = fromObj(JSON.parse($('#json').value)); renderEditor(); syncSettings(); renderAlgoSeg(); update(); $('#json-msg').textContent = `Loaded ${S.tasks.length} tasks`; }
+  catch (err) { $('#json-msg').textContent = err instanceof SyntaxError ? 'That is not valid JSON. Check for a missing comma or bracket.' : err.message; }
+});
+
+function update() {
+  const tasks = simTasks();
+  LAST = { tasks, res: simulate(tasks, cfg()) };
+  renderAnalysis(tasks);
+  renderTimeline();
+  if (S.tab === 'compare') renderCompare();
+  save();
+}
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!LAST) return; if (S.tab === 'compare') renderCompare(); else drawMain(); }, 120); });
+
+renderEditor(); syncSettings(); renderAlgoSeg(); update(); renderTests(); setTab(S.tab);
+</script>
